@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Total Health Support</title>
+<meta name="theme-color" content="#0F4C5C">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Total Health">
+<style>
+  :root {
+    --deep: #0F4C5C;
+    --deep-2: #0A3641;
+    --mist: #E8F4F1;
+    --ink: #12262C;
+    --line: #CFE3DE;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    display: flex; flex-direction: column;
+    font-family: "Avenir Next", "Segoe UI", system-ui, sans-serif;
+    background: var(--mist); color: var(--ink);
+    padding-top: env(safe-area-inset-top);
+  }
+  header {
+    display: flex; align-items: center; gap: 12px;
+    background: var(--deep); color: #fff;
+    padding: 10px 14px;
+  }
+  header img { width: 32px; height: 32px; border-radius: 8px; }
+  header h1 { font-size: 1rem; font-weight: 600; margin: 0; flex: 1; letter-spacing: .01em; }
+  .btn {
+    appearance: none; border: 0; cursor: pointer; font: inherit;
+    padding: 9px 14px; border-radius: 10px; text-decoration: none;
+    font-weight: 600; font-size: .9rem; line-height: 1;
+  }
+  .btn:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+  .btn-light { background: var(--mist); color: var(--deep-2); }
+  .btn-solid { background: var(--deep); color: #fff; }
+  #install[hidden] { display: none; }
+  main { flex: 1; position: relative; min-height: 0; }
+  iframe { width: 100%; height: 100%; border: 0; background: #fff; display: block; }
+  .notice {
+    position: absolute; inset: 0; display: none;
+    flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+    padding: 28px; text-align: center; background: var(--mist);
+  }
+  .notice.show { display: flex; }
+  .notice h2 { margin: 0; font-size: 1.25rem; }
+  .notice p { margin: 0; max-width: 34ch; line-height: 1.5; color: #35525A; }
+  footer {
+    display: flex; gap: 8px; justify-content: center;
+    padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
+    background: #fff; border-top: 1px solid var(--line);
+  }
+  footer .btn { flex: 1; max-width: 220px; text-align: center; }
+  #hint {
+    display: none; padding: 10px 14px; background: #fff; border-bottom: 1px solid var(--line);
+    font-size: .85rem; line-height: 1.4;
+  }
+  #hint.show { display: block; }
+</style>
+</head>
+<body>
+  <header>
+    <img src="icons/icon-192.png" alt="">
+    <h1>Total Health Support</h1>
+    <button id="install" class="btn btn-light" hidden>Install app</button>
+  </header>
+
+  <div id="hint"></div>
+
+  <main>
+    <iframe id="site" title="Total Health Support website"
+            src="https://totalhealthsupport.com.au/"
+            referrerpolicy="no-referrer-when-downgrade"
+            allow="geolocation; clipboard-write"></iframe>
+
+    <div id="offline" class="notice" role="status">
+      <h2>You're offline</h2>
+      <p>The website needs an internet connection. Reconnect and try again.</p>
+      <button class="btn btn-solid" onclick="location.reload()">Try again</button>
+    </div>
+
+    <div id="blocked" class="notice" role="status">
+      <h2>Open the website</h2>
+      <p>The site didn't load inside the app. Open it directly in your browser instead.</p>
+      <a class="btn btn-solid" href="https://totalhealthsupport.com.au/" target="_blank" rel="noopener">Open website</a>
+    </div>
+  </main>
+
+  <footer>
+    <button class="btn btn-solid" id="reload">Reload</button>
+    <a class="btn btn-solid" href="https://totalhealthsupport.com.au/" target="_blank" rel="noopener">Open in browser</a>
+  </footer>
+
+<script>
+  const frame = document.getElementById("site");
+  const offline = document.getElementById("offline");
+  const blocked = document.getElementById("blocked");
+  const hint = document.getElementById("hint");
+  const installBtn = document.getElementById("install");
+  let loaded = false;
+
+  function checkOnline() {
+    offline.classList.toggle("show", !navigator.onLine);
+  }
+  window.addEventListener("online", () => { checkOnline(); frame.src = frame.src; });
+  window.addEventListener("offline", checkOnline);
+  checkOnline();
+
+  frame.addEventListener("load", () => { loaded = true; });
+  // If the site refuses to be embedded, the frame may never report a usable load.
+  setTimeout(() => { if (!loaded && navigator.onLine) blocked.classList.add("show"); }, 8000);
+
+  document.getElementById("reload").addEventListener("click", () => {
+    blocked.classList.remove("show");
+    frame.src = frame.src;
+  });
+
+  // Install prompt (Chrome/Edge/Android)
+  let deferred;
+  window.addEventListener("beforeinstallprompt", e => {
+    e.preventDefault(); deferred = e; installBtn.hidden = false;
+  });
+  installBtn.addEventListener("click", async () => {
+    if (!deferred) return;
+    deferred.prompt(); await deferred.userChoice;
+    deferred = null; installBtn.hidden = true;
+  });
+  window.addEventListener("appinstalled", () => { installBtn.hidden = true; });
+
+  // iOS Safari has no install prompt: show a one-line how-to
+  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  const standalone = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+  if (isIOS && !standalone) {
+    hint.textContent = "To install: tap Share, then Add to Home Screen.";
+    hint.classList.add("show");
+  }
+
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("sw.js").catch(() => {});
+  }
+</script>
+</body>
+</html>
